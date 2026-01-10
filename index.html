@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contaore → Minuti</title>
+  <style>
+    :root { font-family: -apple-system, system-ui, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin: 0; padding: 18px; background: #f6f7f9; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08); max-width: 520px; margin: 0 auto; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; margin: 10px 0 6px; color: #333; }
+    input { width: 100%; font-size: 18px; padding: 12px; border: 1px solid #d7dbe3; border-radius: 10px; box-sizing: border-box; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btnrow { display: flex; gap: 10px; margin-top: 12px; }
+    button { flex: 1; font-size: 16px; padding: 12px; border: 0; border-radius: 10px; background: #111827; color: #fff; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    .out { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f3f4f6; }
+    .kpi { font-size: 22px; font-weight: 700; }
+    .sub { font-size: 13px; color: #374151; margin-top: 6px; line-height: 1.35; }
+    .warn { color: #b45309; }
+    .err  { color: #b91c1c; }
+    .tiny { font-size: 12px; color: #6b7280; margin-top: 10px; }
+    code { background: #eef2ff; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Calcolo minuti da contaore (0,1 = 6 minuti)</h1>
+
+    <div class="row">
+      <div>
+        <label for="start">Contaore partenza</label>
+        <input id="start" inputmode="decimal" placeholder="es. 100,1" />
+      </div>
+      <div>
+        <label for="end">Contaore arrivo</label>
+        <input id="end" inputmode="decimal" placeholder="es. 101,1" />
+      </div>
+    </div>
+
+    <label for="rate">Costo orario (€/h)</label>
+    <input id="rate" inputmode="decimal" value="160" />
+
+    <div class="btnrow">
+      <button id="calc">Calcola</button>
+      <button class="secondary" id="clear">Pulisci</button>
+    </div>
+
+    <div class="out" id="out" aria-live="polite">
+      <div class="kpi" id="kpi">Inserisci i valori e premi Calcola</div>
+      <div class="sub" id="sub"></div>
+    </div>
+
+    <div class="tiny">
+      Accetta virgola o punto. Esempio: <code>100,1</code> → <code>101,1</code> = 60 minuti.
+    </div>
+  </div>
+
+  <script>
+    function parseTicks(value) {
+      if (value == null) return null;
+      const s = String(value).trim().replace(",", ".");
+      if (s.length === 0) return null;
+      if (!/^\d+(\.\d)?$/.test(s)) return NaN;
+
+      const parts = s.split(".");
+      const whole = parseInt(parts[0], 10);
+      const dec = parts.length === 2 ? parseInt(parts[1], 10) : 0; // 0..9
+      return (whole * 10) + dec; // tick da 0,1h
+    }
+
+    function fmtMoneyEUR(x) {
+      return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(x);
+    }
+
+    function compute() {
+      const startRaw = document.getElementById("start").value;
+      const endRaw   = document.getElementById("end").value;
+      const rateRaw  = document.getElementById("rate").value;
+
+      localStorage.setItem("hobbs_start", startRaw);
+      localStorage.setItem("hobbs_end", endRaw);
+      localStorage.setItem("hobbs_rate", rateRaw);
+
+      const t0 = parseTicks(startRaw);
+      const t1 = parseTicks(endRaw);
+
+      const kpi = document.getElementById("kpi");
+      const sub = document.getElementById("sub");
+
+      if (t0 === null || t1 === null) {
+        kpi.textContent = "Compila partenza e arrivo";
+        sub.textContent = "";
+        sub.className = "sub";
+        return;
+      }
+
+      if (Number.isNaN(t0) || Number.isNaN(t1)) {
+        kpi.textContent = "Formato non valido";
+        sub.textContent = "Usa numeri tipo 100,1 oppure 100.1 (una sola cifra decimale).";
+        sub.className = "sub err";
+        return;
+      }
+
+      const diffTicks = t1 - t0;
+      if (diffTicks < 0) {
+        kpi.textContent = "Arrivo minore della partenza";
+        sub.textContent = "Verifica i valori inseriti.";
+        sub.className = "sub warn";
+        return;
+      }
+
+      const minutes = diffTicks * 6;
+      const hours = minutes / 60;
+
+      const rateStr = String(rateRaw).trim().replace(",", ".");
+      const rate = rateStr.length ? Number(rateStr) : 160;
+      const cost = hours * (Number.isFinite(rate) ? rate : 160);
+
+      kpi.textContent = minutes + " minuti";
+      sub.textContent =
+        "Ore: " + hours.toFixed(2) +
+        "  |  Tick (0,1h): " + diffTicks +
+        "  |  Costo: " + fmtMoneyEUR(cost);
+      sub.className = "sub";
+    }
+
+    function clearAll() {
+      document.getElementById("start").value = "";
+      document.getElementById("end").value = "";
+      document.getElementById("out").querySelector("#kpi").textContent = "Inserisci i valori e premi Calcola";
+      document.getElementById("out").querySelector("#sub").textContent = "";
+      localStorage.removeItem("hobbs_start");
+      localStorage.removeItem("hobbs_end");
+    }
+
+    document.getElementById("calc").addEventListener("click", compute);
+    document.getElementById("clear").addEventListener("click", clearAll);
+
+    // Carica ultimi valori
+    document.getElementById("start").value = localStorage.getItem("hobbs_start") || "";
+    document.getElementById("end").value   = localStorage.getItem("hobbs_end") || "";
+    document.getElementById("rate").value  = localStorage.getItem("hobbs_rate") || "160";
+  </script>
+</body>
+</html>
