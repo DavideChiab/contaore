@@ -66,22 +66,25 @@
 
       const parts = s.split(".");
       const whole = parseInt(parts[0], 10);
-      const dec = parts.length === 2 ? parseInt(parts[1], 10) : 0; // 0..9
-      return (whole * 10) + dec; // tick da 0,1h
+      const dec = parts.length === 2 ? parseInt(parts[1], 10) : 0;
+      return (whole * 10) + dec;
     }
 
     function fmtMoneyEUR(x) {
       return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(x);
     }
 
+    function saveInputs() {
+      localStorage.setItem("hobbs_start", document.getElementById("start").value);
+      localStorage.setItem("hobbs_end", document.getElementById("end").value);
+      localStorage.setItem("hobbs_rate", document.getElementById("rate").value);
+    }
+
     function compute() {
+      saveInputs();
       const startRaw = document.getElementById("start").value;
       const endRaw   = document.getElementById("end").value;
       const rateRaw  = document.getElementById("rate").value;
-
-      localStorage.setItem("hobbs_start", startRaw);
-      localStorage.setItem("hobbs_end", endRaw);
-      localStorage.setItem("hobbs_rate", rateRaw);
 
       const t0 = parseTicks(startRaw);
       const t1 = parseTicks(endRaw);
@@ -129,12 +132,17 @@
     function clearAll() {
       document.getElementById("start").value = "";
       document.getElementById("end").value = "";
+      document.getElementById("rate").value = "160";
       document.getElementById("out").querySelector("#kpi").textContent = "Inserisci i valori e premi Calcola";
       document.getElementById("out").querySelector("#sub").textContent = "";
       localStorage.removeItem("hobbs_start");
       localStorage.removeItem("hobbs_end");
+      localStorage.removeItem("hobbs_rate");
     }
 
+    document.getElementById("start").addEventListener("input", saveInputs);
+    document.getElementById("end").addEventListener("input", saveInputs);
+    document.getElementById("rate").addEventListener("input", saveInputs);
     document.getElementById("calc").addEventListener("click", compute);
     document.getElementById("clear").addEventListener("click", clearAll);
 
